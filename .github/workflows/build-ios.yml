@@ -1,0 +1,31 @@
+name: Build iOS
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Generate iOS platform files
+        run: |
+          flutter create --no-pub --platforms=ios --project-name=cdh_flutter_app --org=com.cdh "$RUNNER_TEMP/cdh_flutter_template"
+          cp -R "$RUNNER_TEMP/cdh_flutter_template/ios" flutter_app/ios
+      - name: Resolve Flutter packages
+        working-directory: flutter_app
+        run: flutter pub get
+      - name: Build iOS without code signing
+        working-directory: flutter_app
+        run: flutter build ios --release --no-codesign
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-build
+          path: flutter_app/build/ios/iphoneos/
+          if-no-files-found: error

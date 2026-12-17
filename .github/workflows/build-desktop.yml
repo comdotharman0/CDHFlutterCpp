@@ -1,0 +1,47 @@
+name: Build Desktop
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Desktop target platform
+        type: choice
+        options:
+          - linux
+          - windows
+          - macos
+        default: linux
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ${{ inputs.platform == 'windows' && 'windows-latest' || inputs.platform == 'macos' && 'macos-latest' || 'ubuntu-latest' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Install Linux desktop dependencies
+        if: inputs.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libstdc++-12-dev
+      - name: Generate desktop platform files
+        shell: bash
+        run: |
+          flutter create --no-pub --platforms=${{ inputs.platform }} --project-name=cdh_flutter_app --org=com.cdh "$RUNNER_TEMP/cdh_flutter_template"
+          cp -R "$RUNNER_TEMP/cdh_flutter_template/${{ inputs.platform }}" flutter_app/${{ inputs.platform }}
+      - name: Resolve Flutter packages
+        working-directory: flutter_app
+        run: flutter pub get
+      - name: Build desktop app
+        working-directory: flutter_app
+        run: flutter build ${{ inputs.platform }} --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.platform }}-build
+          path: flutter_app/build/${{ inputs.platform }}/
+          if-no-files-found: error
