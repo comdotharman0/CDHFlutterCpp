@@ -1,0 +1,31 @@
+name: Build Web
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Generate Web platform files
+        run: |
+          flutter create --no-pub --platforms=web --project-name=cdh_flutter_app --org=com.cdh /tmp/cdh_flutter_template
+          cp -R /tmp/cdh_flutter_template/web flutter_app/web
+      - name: Resolve Flutter packages
+        working-directory: flutter_app
+        run: flutter pub get
+      - name: Build Web
+        working-directory: flutter_app
+        run: flutter build web --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-build
+          path: flutter_app/build/web/
+          if-no-files-found: error
